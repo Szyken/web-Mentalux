@@ -145,8 +145,13 @@
                                     </a>
 
                                     <!-- Edit Button -->
-                                    <button class="btn btn-sm btn-outline-primary rounded-circle me-1" 
-                                            onclick="openEditModal('{{ $art->id }}', '{{ addslashes($art->title) }}', '{{ addslashes($art->category) }}', '{{ addslashes($art->image_url) }}', '{{ addslashes($art->summary) }}', '{{ addslashes($art->content) }}')"
+                                    <button type="button" class="btn btn-sm btn-outline-primary rounded-circle me-1 js-edit-article"
+                                            data-id="{{ $art->id }}"
+                                            data-title="{{ $art->title }}"
+                                            data-category="{{ $art->category }}"
+                                            data-image-url="{{ $art->image_url }}"
+                                            data-summary="{{ $art->summary }}"
+                                            data-content="{{ $art->content }}"
                                             title="Ubah Artikel">
                                         <i class="fas fa-edit"></i>
                                     </button>
@@ -155,8 +160,8 @@
                                     <form action="{{ route('admin.articles.delete', $art->id) }}" method="POST" class="d-inline form-delete">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="button" class="btn btn-sm btn-outline-danger rounded-circle" 
-                                                onclick="konfirmasiHapus(this, '{{ addslashes($art->title) }}')"
+                                        <button type="button" class="btn btn-sm btn-outline-danger rounded-circle js-delete-article"
+                                                data-title="{{ $art->title }}"
                                                 title="Hapus Artikel">
                                             <i class="fas fa-trash-alt"></i>
                                         </button>
@@ -344,6 +349,19 @@
                 }
             });
         }
+
+        // Pasang listener dari atribut data-* (bukan inline handler, mencegah XSS)
+        document.querySelectorAll('.js-edit-article').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                openEditModal(btn.dataset.id, btn.dataset.title, btn.dataset.category, btn.dataset.imageUrl, btn.dataset.summary, btn.dataset.content);
+            });
+        });
+
+        document.querySelectorAll('.js-delete-article').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                konfirmasiHapus(btn, btn.dataset.title);
+            });
+        });
     </script>
 </body>
 </html>

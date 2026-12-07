@@ -26,7 +26,7 @@
             {{-- 1. BAGIAN ALERT / NOTIFIKASI --}}
             @if (session('status'))
                 <div class="alert alert-{{ session('type') == 'success' ? 'success' : 'danger' }} alert-dismissible fade show">
-                    {!! session('status') !!}
+                    {{ session('status') }}
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>
             @endif

@@ -188,8 +188,11 @@
                                 </td>
                                 <td class="text-end px-4">
                                     <!-- Edit Button -->
-                                    <button class="btn btn-sm btn-outline-primary rounded-circle me-1" 
-                                            onclick="openEditModal('{{ $user->id }}', '{{ $user->username }}', '{{ $user->email }}', '{{ $user->role }}')"
+                                    <button type="button" class="btn btn-sm btn-outline-primary rounded-circle me-1 js-edit-account"
+                                            data-id="{{ $user->id }}"
+                                            data-username="{{ $user->username }}"
+                                            data-email="{{ $user->email }}"
+                                            data-role="{{ $user->role }}"
                                             title="Ubah Akun">
                                         <i class="fas fa-edit"></i>
                                     </button>
@@ -199,8 +202,8 @@
                                         <form action="{{ route('admin.accounts.delete', $user->id) }}" method="POST" class="d-inline form-delete">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="button" class="btn btn-sm btn-outline-danger rounded-circle" 
-                                                    onclick="konfirmasiHapus(this, '{{ $user->username }}')"
+                                            <button type="button" class="btn btn-sm btn-outline-danger rounded-circle js-delete-account"
+                                                    data-username="{{ $user->username }}"
                                                     title="Hapus Akun">
                                                 <i class="fas fa-trash-alt"></i>
                                             </button>
@@ -343,10 +346,10 @@
 
             // Normalisasi casing untuk select option
             const selectElement = document.getElementById('edit_role');
-            
+
             // Cek jika role bernilai 'CUSTOMER' atau lowercase 'customer' dll
             const normalizedRole = role.toLowerCase();
-            
+
             if (normalizedRole === 'admin') {
                 selectElement.value = 'Admin';
             } else if (normalizedRole === 'psychologist') {
@@ -377,6 +380,19 @@
                 }
             });
         }
+
+        // Pasang listener dari atribut data-* (bukan inline handler, mencegah XSS)
+        document.querySelectorAll('.js-edit-account').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                openEditModal(btn.dataset.id, btn.dataset.username, btn.dataset.email, btn.dataset.role);
+            });
+        });
+
+        document.querySelectorAll('.js-delete-account').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                konfirmasiHapus(btn, btn.dataset.username);
+            });
+        });
     </script>
 </body>
 </html>

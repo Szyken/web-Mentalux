@@ -64,20 +64,20 @@
                                 @if($cert->status == 'pending')
                                     <form action="{{ route('admin.approve', $cert->id) }}" method="POST" class="d-inline form-approve">
                                         @csrf
-                                        <button type="button" class="btn btn-success btn-sm" onclick="konfirmasiTerima(this, '{{ $cert->psychologist_name }}')" title="Setujui">
+                                        <button type="button" class="btn btn-success btn-sm js-confirm-terima" data-psychologist="{{ $cert->psychologist_name }}" title="Setujui">
                                             <i class="fas fa-check"></i>
                                         </button>
                                     </form>
                                     <form action="{{ route('admin.reject', $cert->id) }}" method="POST" class="d-inline form-reject">
                                         @csrf
-                                        <button type="button" class="btn btn-danger btn-sm" onclick="konfirmasiTolak(this, '{{ $cert->psychologist_name }}')" title="Tolak">
+                                        <button type="button" class="btn btn-danger btn-sm js-confirm-tolak" data-psychologist="{{ $cert->psychologist_name }}" title="Tolak">
                                             <i class="fas fa-times"></i>
                                         </button>
                                     </form>
                                 @elseif($cert->status == 'approved')
                                     <form action="{{ route('admin.revoke', $cert->id) }}" method="POST" class="d-inline form-revoke">
                                         @csrf
-                                        <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3 fw-bold" onclick="konfirmasiCabut(this, '{{ $cert->psychologist_name }}')">
+                                        <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3 fw-bold js-confirm-cabut" data-psychologist="{{ $cert->psychologist_name }}">
                                             <i class="fas fa-undo-alt me-1"></i> Cabut Izin
                                         </button>
                                     </form>
@@ -89,7 +89,7 @@
                                 <form action="{{ route('admin.delete.verification', $cert->id) }}" method="POST" class="d-inline form-delete-verification ms-1">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="button" class="btn btn-sm btn-outline-danger border-0 p-1" onclick="konfirmasiHapusVerification(this, '{{ $cert->psychologist_name }}')" title="Hapus Permanen">
+                                    <button type="button" class="btn btn-sm btn-outline-danger border-0 p-1 js-confirm-hapus-verification" data-psychologist="{{ $cert->psychologist_name }}" title="Hapus Permanen">
                                         <i class="fas fa-trash-alt"></i>
                                     </button>
                                 </form>
@@ -139,6 +139,31 @@
                 }
             });
         }
+
+        // Pasang listener dari atribut data-* (bukan inline handler, mencegah XSS)
+        document.querySelectorAll('.js-confirm-terima').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                konfirmasiTerima(btn, btn.dataset.psychologist);
+            });
+        });
+
+        document.querySelectorAll('.js-confirm-tolak').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                konfirmasiTolak(btn, btn.dataset.psychologist);
+            });
+        });
+
+        document.querySelectorAll('.js-confirm-cabut').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                konfirmasiCabut(btn, btn.dataset.psychologist);
+            });
+        });
+
+        document.querySelectorAll('.js-confirm-hapus-verification').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                konfirmasiHapusVerification(btn, btn.dataset.psychologist);
+            });
+        });
 
         // Filter functionality for Admin Verifications
         document.querySelectorAll('.filter-btn').forEach(btn => {

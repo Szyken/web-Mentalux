@@ -22,7 +22,7 @@ $data = $articleData;
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?php echo $data['title']; ?> - MentalUX</title>
+    <title>{{ $data['title'] }} - MentalUX</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/style.css') }}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -33,12 +33,12 @@ $data = $articleData;
 
     @include('navbar')
 
-    <header style="height: 400px; background: url('<?php echo $data['image']; ?>') no-repeat center center/cover; position: relative;">
+    <header style="height: 400px; background: url('{{ $data['image'] }}') no-repeat center center/cover; position: relative;">
         <div style="position: absolute; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.5);"></div>
         <div class="container h-100 d-flex align-items-end pb-5 position-relative z-1">
             <div class="text-white">
-                <span class="badge bg-primary mb-2"><?php echo $data['category']; ?></span>
-                <h1 class="display-4 fw-bold"><?php echo $data['title']; ?></h1>
+                <span class="badge bg-primary mb-2">{{ $data['category'] }}</span>
+                <h1 class="display-4 fw-bold">{{ $data['title'] }}</h1>
             </div>
         </div>
     </header>
@@ -81,7 +81,7 @@ $data = $articleData;
     
     <script>
         // Ambil data Judul Artikel dari PHP ke variabel JS
-        const articleTitle = "<?php echo addslashes($data['title']); ?>";
+        const articleTitle = @json($data['title']);
 
         // 1. Fungsi Share ke WhatsApp
         function shareToWhatsApp() {

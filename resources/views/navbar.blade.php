@@ -65,9 +65,12 @@ if (session_status() === PHP_SESSION_NONE) {
                             </li>
                             <li><hr class="dropdown-divider"></li>
                             <li>
-                                <a class="dropdown-item text-danger" href="{{ route('logout') }}">
-                                    <i class="fas fa-sign-out-alt me-2"></i> Log Out
-                                </a>
+                                <form method="POST" action="{{ route('logout') }}">
+                                    @csrf
+                                    <button type="submit" class="dropdown-item text-danger">
+                                        <i class="fas fa-sign-out-alt me-2"></i> Log Out
+                                    </button>
+                                </form>
                             </li>
                         </ul>
                     </div>

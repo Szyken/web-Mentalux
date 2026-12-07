@@ -419,9 +419,12 @@
                     <a href="{{ route('dashboard.psychologist') }}" class="list-group-item list-group-item-action py-3 quick-menu-item">
                         <i class="fas fa-sync-alt me-2 text-primary"></i> Refresh Dashboard
                     </a>
-                    <a href="{{ route('logout') }}" class="list-group-item list-group-item-action py-3 quick-menu-item text-danger fw-bold">
-                        <i class="fas fa-sign-out-alt me-2"></i> Log Out
-                    </a>
+                    <form method="POST" action="{{ route('logout') }}">
+                        @csrf
+                        <button type="submit" class="list-group-item list-group-item-action py-3 quick-menu-item text-danger fw-bold w-100 text-start bg-transparent border-0">
+                            <i class="fas fa-sign-out-alt me-2"></i> Log Out
+                        </button>
+                    </form>
                 </div>
 
                 {{-- Tips Card --}}

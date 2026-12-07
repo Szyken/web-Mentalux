@@ -108,9 +108,12 @@
         </div>
         
         <div class="mt-5 text-center">
-            <a href="{{ route('logout') }}" class="text-danger text-decoration-none fw-bold">
-                <i class="fas fa-sign-out-alt"></i> Logout from Admin
-            </a>
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
+                <button type="submit" class="text-danger text-decoration-none fw-bold bg-transparent border-0">
+                    <i class="fas fa-sign-out-alt"></i> Logout from Admin
+                </button>
+            </form>
         </div>
     </div>
 

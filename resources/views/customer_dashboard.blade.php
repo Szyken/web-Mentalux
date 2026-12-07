@@ -154,9 +154,12 @@
             @endif
 
             <div class="text-center mt-5">
-                <a href="{{ route('logout') }}" class="btn btn-outline-danger px-4">
-                    <i class="fas fa-sign-out-alt me-2"></i> Log Out
-                </a>
+                <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <button type="submit" class="btn btn-outline-danger px-4">
+                        <i class="fas fa-sign-out-alt me-2"></i> Log Out
+                    </button>
+                </form>
             </div>
 
         </div>

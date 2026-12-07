@@ -49,16 +49,16 @@ Route::get('/article', function (\Illuminate\Http\Request $request) {
 // 2. HALAMAN OTENTIKASI (Login/Register)
 // ==========================================
 
-// Login
+// Login (rate-limited: 5 percobaan per menit)
 Route::view('/login', 'login')->name('login');
-Route::post('/login', [AuthController::class, 'login'])->name('login.process');
+Route::post('/login', [AuthController::class, 'login'])->name('login.process')->middleware('throttle:5,1');
 
 // Sign Up (Pake RegisterController sesuai baris bawah file lu tadi)
 Route::get('/signup', [RegisterController::class, 'index'])->name('signup');
 Route::post('/signup', [RegisterController::class, 'store'])->name('signup.store');
 
-// Logout
-Route::get('/logout', [AuthController::class, 'logout'])->name('logout');
+// Logout (POST + CSRF)
+Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 // Lupa Password
 Route::view('/forgot-password', 'forgotpass')->name('password.request');
@@ -69,27 +69,53 @@ Route::view('/forgot-password', 'forgotpass')->name('password.request');
 // ==========================================
 
 Route::middleware(['auth'])->group(function () {
-    
-    // --- DASHBOARD ---
-    // Dashboard Customer (Pake DashboardController)
-    Route::get('/dashboard/customer', [DashboardController::class, 'customer'])->name('dashboard.customer');
 
-    // Dashboard Admin (Pake AdminController - Biar angkanya Real Time)
-    Route::get('/dashboard/admin', [AdminController::class, 'index'])->name('dashboard.admin');
+    // --- DASHBOARD CUSTOMER (khusus customer) ---
+    Route::middleware('role:customer')->group(function () {
+        Route::get('/dashboard/customer', [DashboardController::class, 'customer'])->name('dashboard.customer');
+        Route::put('/dashboard/customer/profile', [DashboardController::class, 'updateProfile'])->name('customer.profile.update');
+    });
 
-    // Dashboard Psikolog (Pake DashboardController)
-    Route::get('/dashboard/psychologist', [DashboardController::class, 'psychologist'])->name('dashboard.psychologist');
-    Route::delete('/dashboard/psychologist/consultation/{id}', [DashboardController::class, 'deleteConsultation'])->name('psychologist.consultation.delete');
+    // --- DASHBOARD PSIKOLOG (khusus psikolog & admin) ---
+    Route::middleware('role:psychologist,admin')->group(function () {
+        Route::get('/dashboard/psychologist', [DashboardController::class, 'psychologist'])->name('dashboard.psychologist');
+        Route::delete('/dashboard/psychologist/consultation/{id}', [DashboardController::class, 'deleteConsultation'])->name('psychologist.consultation.delete');
 
-    // --- FITUR PSIKOLOG (UPLOAD SERTIFIKAT) ---
-    // (Digabung disini biar aman harus login dulu)
-    Route::get('/dashboard/psychologist/upload', [PsychologistController::class, 'showUploadForm'])->name('psychologist.upload');
-    Route::post('/dashboard/psychologist/upload', [PsychologistController::class, 'handleUpload'])->name('psychologist.upload.post');
-    Route::delete('/dashboard/psychologist/upload/delete', [PsychologistController::class, 'deleteCertificate'])->name('psychologist.upload.delete');
+        // --- FITUR PSIKOLOG (UPLOAD SERTIFIKAT) ---
+        Route::get('/dashboard/psychologist/upload', [PsychologistController::class, 'showUploadForm'])->name('psychologist.upload');
+        Route::post('/dashboard/psychologist/upload', [PsychologistController::class, 'handleUpload'])->name('psychologist.upload.post');
+        Route::delete('/dashboard/psychologist/upload/delete', [PsychologistController::class, 'deleteCertificate'])->name('psychologist.upload.delete');
+    });
 
-    // --- BOOKING SYSTEM ---
+    // --- ADMIN (khusus admin) ---
+    Route::middleware('role:admin')->group(function () {
+        Route::get('/dashboard/admin', [AdminController::class, 'index'])->name('dashboard.admin');
+
+        // Halaman List Verifikasi
+        Route::get('/dashboard/admin/verifications', [AdminController::class, 'verifications'])->name('admin.verifications');
+
+        // Action Tombol
+        Route::post('/dashboard/admin/verifications/{id}/approve', [AdminController::class, 'approve'])->name('admin.approve');
+        Route::post('/dashboard/admin/verifications/{id}/reject', [AdminController::class, 'reject'])->name('admin.reject');
+        Route::post('/dashboard/admin/verifications/{id}/revoke', [AdminController::class, 'revoke'])->name('admin.revoke');
+        Route::delete('/dashboard/admin/verifications/{id}', [AdminController::class, 'deleteVerification'])->name('admin.delete.verification');
+
+        // Kelola Akun Admin
+        Route::get('/dashboard/admin/accounts', [AdminController::class, 'accounts'])->name('admin.accounts');
+        Route::post('/dashboard/admin/accounts', [AdminController::class, 'storeAccount'])->name('admin.accounts.store');
+        Route::put('/dashboard/admin/accounts/{id}', [AdminController::class, 'updateAccount'])->name('admin.accounts.update');
+        Route::delete('/dashboard/admin/accounts/{id}', [AdminController::class, 'deleteAccount'])->name('admin.accounts.delete');
+
+        // Kelola Artikel/Edukasi Admin
+        Route::get('/dashboard/admin/articles', [AdminController::class, 'articles'])->name('admin.articles');
+        Route::post('/dashboard/admin/articles', [AdminController::class, 'storeArticle'])->name('admin.articles.store');
+        Route::put('/dashboard/admin/articles/{id}', [AdminController::class, 'updateArticle'])->name('admin.articles.update');
+        Route::delete('/dashboard/admin/articles/{id}', [AdminController::class, 'deleteArticle'])->name('admin.articles.delete');
+    });
+
+    // --- BOOKING SYSTEM (semua user login) ---
     // Route ini yang bikin error "Route not defined" kalau ga dikasih nama
-    Route::get('/booking/{psikolog}', [BookingController::class, 'show'])->name('booking.show'); 
+    Route::get('/booking/{psikolog}', [BookingController::class, 'show'])->name('booking.show');
     Route::post('/booking/store', [BookingController::class, 'store'])->name('booking.store');
 
     // --- PAYMENT ---
@@ -109,30 +135,6 @@ Route::middleware(['auth'])->group(function () {
 
     // Akhiri sesi konsultasi
     Route::post('/chat/end/{consultation}', [ChatController::class, 'endSession'])->name('chat.end');
-
-    // Halaman List Verifikasi
-    Route::get('/dashboard/admin/verifications', [AdminController::class, 'verifications'])->name('admin.verifications');
-
-    // Action Tombol
-    Route::post('/dashboard/admin/verifications/{id}/approve', [AdminController::class, 'approve'])->name('admin.approve');
-    Route::post('/dashboard/admin/verifications/{id}/reject', [AdminController::class, 'reject'])->name('admin.reject');
-    Route::post('/dashboard/admin/verifications/{id}/revoke', [AdminController::class, 'revoke'])->name('admin.revoke');
-    Route::delete('/dashboard/admin/verifications/{id}', [AdminController::class, 'deleteVerification'])->name('admin.delete.verification');
-
-    // Kelola Akun Admin
-    Route::get('/dashboard/admin/accounts', [AdminController::class, 'accounts'])->name('admin.accounts');
-    Route::post('/dashboard/admin/accounts', [AdminController::class, 'storeAccount'])->name('admin.accounts.store');
-    Route::put('/dashboard/admin/accounts/{id}', [AdminController::class, 'updateAccount'])->name('admin.accounts.update');
-    Route::delete('/dashboard/admin/accounts/{id}', [AdminController::class, 'deleteAccount'])->name('admin.accounts.delete');
-
-    // Kelola Artikel/Edukasi Admin
-    Route::get('/dashboard/admin/articles', [AdminController::class, 'articles'])->name('admin.articles');
-    Route::post('/dashboard/admin/articles', [AdminController::class, 'storeArticle'])->name('admin.articles.store');
-    Route::put('/dashboard/admin/articles/{id}', [AdminController::class, 'updateArticle'])->name('admin.articles.update');
-    Route::delete('/dashboard/admin/articles/{id}', [AdminController::class, 'deleteArticle'])->name('admin.articles.delete');
-
-    // Update Profil Customer
-    Route::put('/dashboard/customer/profile', [DashboardController::class, 'updateProfile'])->name('customer.profile.update');
 
     // Kelola Permintaan Akhiri Sesi Chat
     Route::post('/chat/request-end/{consultation}', [ChatController::class, 'requestEndSession'])->name('chat.request.end');

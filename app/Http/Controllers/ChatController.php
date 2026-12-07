@@ -253,6 +253,18 @@ class ChatController extends Controller
     {
         $user = Auth::user();
 
+        // Verifikasi akses: hanya peserta konsultasi yang boleh request end
+        $consultation = DB::table('consultations')->where('id', $consultationId)->first();
+
+        if (!$consultation) {
+            return response()->json(['error' => 'Konsultasi tidak ditemukan'], 404);
+        }
+
+        $isParticipant = ($user->id == $consultation->patient_id) || ($user->id == $consultation->psychologist_id);
+        if (!$isParticipant) {
+            return response()->json(['error' => 'Akses ditolak'], 403);
+        }
+
         DB::table('consultations')
             ->where('id', $consultationId)
             ->update([
@@ -268,6 +280,20 @@ class ChatController extends Controller
      */
     public function rejectEndSession($consultationId)
     {
+        $user = Auth::user();
+
+        // Verifikasi akses: hanya peserta konsultasi yang boleh reject end
+        $consultation = DB::table('consultations')->where('id', $consultationId)->first();
+
+        if (!$consultation) {
+            return response()->json(['error' => 'Konsultasi tidak ditemukan'], 404);
+        }
+
+        $isParticipant = ($user->id == $consultation->patient_id) || ($user->id == $consultation->psychologist_id);
+        if (!$isParticipant) {
+            return response()->json(['error' => 'Akses ditolak'], 403);
+        }
+
         DB::table('consultations')
             ->where('id', $consultationId)
             ->update([

@@ -7,6 +7,7 @@ use App\Models\Psychologist; // Model Psikolog
 use App\Models\User;         // Model User
 // use App\Models\Booking;   // Kalau nanti mau hitung booking, buka ini
 use Illuminate\Support\Facades\DB;
+use App\Support\HtmlSanitizer;
 
 class AdminController extends Controller
 {
@@ -246,8 +247,8 @@ class AdminController extends Controller
         $validated = $request->validate([
             'title'      => 'required|string|max:255',
             'category'   => 'required|string|max:255',
-            'image_url'  => 'nullable|string|max:2000',
-            'image_file' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg,webp|max:5120',
+            'image_url'  => 'nullable|url|max:2000',
+            'image_file' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
             'summary'    => 'required|string',
             'content'    => 'required|string',
         ]);
@@ -277,7 +278,7 @@ class AdminController extends Controller
             'category'   => $validated['category'],
             'image_url'  => $imageUrl,
             'summary'    => $validated['summary'],
-            'content'    => $validated['content'],
+            'content'    => HtmlSanitizer::clean($validated['content']),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -292,8 +293,8 @@ class AdminController extends Controller
         $validated = $request->validate([
             'title'      => 'required|string|max:255',
             'category'   => 'required|string|max:255',
-            'image_url'  => 'nullable|string|max:2000',
-            'image_file' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg,webp|max:5120',
+            'image_url'  => 'nullable|url|max:2000',
+            'image_file' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
             'summary'    => 'required|string',
             'content'    => 'required|string',
         ]);
@@ -321,7 +322,7 @@ class AdminController extends Controller
                 'category'   => $validated['category'],
                 'image_url'  => $imageUrl,
                 'summary'    => $validated['summary'],
-                'content'    => $validated['content'],
+                'content'    => HtmlSanitizer::clean($validated['content']),
                 'updated_at' => now(),
             ]);
 
