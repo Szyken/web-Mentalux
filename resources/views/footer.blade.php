@@ -57,3 +57,5 @@
         color: #fff !important;
     }
 </style>
+
+@include('partials.access_restricted_popup')

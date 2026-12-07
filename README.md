@@ -58,7 +58,25 @@ Aplikasi menggunakan pembagian hak akses (*role-based access control*) untuk mem
 | `/psychologist/dashboard` | Psychologist | Informasi pendapatan bulanan, *banner* status verifikasi, dan daftar *Upcoming Appointments* |
 | `/psychologist/certificate` | Psychologist | Form manajemen dan unggah dokumen sertifikat izin praktik (PDF, maks. 10 MB) |
 | `/admin/dashboard` | Admin | Statistik *Total Users*, *Psychologists*, *Total Sessions*, dan navigasi *Management Tools* |
-| `/admin/verifications` | Admin | Tabel verifikasi sertifikat psikolog (pratinjau PDF, tanggal unggah, status *Pending/Verified*, tombol aksi) |
+| `/dashboard/admin/verifications` | Admin | Tabel verifikasi sertifikat psikolog (pratinjau PDF, tanggal unggah, status *Pending/Verified*, tombol aksi *Approve/Reject/Revoke*) |
+| `/dashboard/admin/accounts` | Admin | Manajemen akun (`Customer`, `Psychologist`, `Admin`) dengan filter role serta tambah/ubah/hapus akun |
+| `/dashboard/admin/articles` | Admin | Pengelolaan artikel edukasi kesehatan mental dengan sanitasi HTML otomatis |
+| `/*` (Fallback 404) | Semua | URL yang tidak ditemukan otomatis dialihkan ke `/` (Home) disertai pop-up **Halaman Tidak Ditemukan** |
+
+## Keamanan & Penanganan Akses
+
+MentalUX menerapkan beberapa lapisan keamanan dan pengalaman pengguna (*UX*) untuk melindungi data serta menjaga navigasi tetap ramah:
+
+| Aspek Keamanan | Implementasi | Detail |
+| --- | --- | --- |
+| **Role-Based Access Control (RBAC)** | `App\Http\Middleware\EnsureRole` | Memisahkan akses route berdasarkan role (`customer`, `psychologist`, `admin`). Pengguna yang mengakses halaman di luar hak aksesnya (mis. *Customer* membuka `/dashboard/psychologist` atau *Psikolog* membuka `/dashboard/admin`) otomatis dialihkan kembali ke dashboard masing-masing disertai pop-up sopan **Akses Dibatasi**. Request JSON/AJAX tetap menerima status `403`. |
+| **Penanganan 404 Global** | `Route::fallback` & `bootstrap/app.php` | Seluruh URL yang tidak valid atau resource tidak ditemukan (`404 Not Found`) untuk semua pengguna (tamu, customer, psikolog, admin) langsung diarahkan ke halaman utama (`/`) dengan pop-up **Halaman Tidak Ditemukan**. |
+| **Proteksi Brute-Force Login** | Middleware `throttle:5,1` | Endpoint `POST /login` dibatasi maksimal 5 percobaan per menit per pengguna/IP untuk mencegah tebakan password berulang. |
+| **Autentikasi & Manajemen Sesi** | `AuthController` & Laravel Auth | Password di-hash menggunakan Bcrypt, regenerasi ID session saat login (`session()->regenerate()`) untuk mencegah *session fixation*, serta logout menggunakan `POST /logout` + `@csrf` dengan invalidasi session dan regenerasi CSRF token. |
+| **Pencegahan Privilege Escalation** | `RegisterController` | Pendaftaran publik (`/signup`) otomatis menetapkan role `CUSTOMER` dengan validasi email unik dan password minimal 8 karakter + konfirmasi. Pembuatan akun `Psychologist` dan `Admin` hanya dapat dilakukan melalui panel Admin. |
+| **Proteksi XSS (HTML Sanitizer)** | `App\Support\HtmlSanitizer` | Konten HTML artikel disaring dari tag berbahaya (`<script>`, `<iframe>`, `<object>`, `<embed>`, `<form>`, `<style>`), atribut event (`onclick`, `onerror`, dll.), serta skema URI berbahaya (`javascript:`, `vbscript:`, `data:`) menggunakan *allowlist* tag aman. |
+| **Proteksi IDOR Ruang Chat** | `ChatController` | Akses ruang konsultasi (`/chat/room/{consultation}`) memverifikasi kepemilikan sesi sehingga hanya pasien dan psikolog terkait yang dapat membaca atau mengirim pesan. |
+| **Proteksi CSRF & Validasi Upload** | Blade `@csrf` & `PsychologistController` | Seluruh form mutasi data dilindungi token CSRF Laravel. Unggah sertifikat psikolog divalidasi khusus format PDF dan diverifikasi manual oleh Admin sebelum aktif. |
 
 ## Teknologi
 
@@ -69,7 +87,7 @@ Aplikasi menggunakan pembagian hak akses (*role-based access control*) untuk mem
 | UI & Styling | Bootstrap 5, Custom CSS, Blade Templating Engine |
 | Interaktivitas & Ikon | Vanilla JavaScript, Bootstrap Icons / FontAwesome |
 | Database | MySQL / MariaDB |
-| Autentikasi & Keamanan | Laravel Auth, Session & Cookie Management, Role Middleware, Password Hashing (Bcrypt) |
+| Autentikasi & Keamanan | Laravel Auth, RBAC (`EnsureRole` Middleware), Rate Limiting (`throttle:5,1`), CSRF Protection, `HtmlSanitizer` (Anti-XSS), Session Regeneration, Bcrypt Hashing |
 | File Storage | Laravel Local/Public Storage (`storage:link` untuk berkas PDF sertifikat psikolog) |
 | Web Server | Apache / Nginx / PHP Built-in Development Server |
 
@@ -193,6 +211,8 @@ Gaya visual **MentalUX** dirancang bersih dan menenangkan (*calming interface*) 
 | Dark Navy | `#1E2433` | Latar kartu pembayaran QRIS dan area *Footer* |
 | Status Badges | `#198754` (Hijau), `#FFC107` (Kuning), `#DC3545` (Merah) | Indikator status *Verified / Confirmed*, *Pending*, dan tombol *End Session* / *Reject* |
 
+
+## Tim Pengembang
 
 | Nama | Peran Utama |
 | --- | --- |

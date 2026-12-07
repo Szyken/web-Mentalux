@@ -140,3 +140,17 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/chat/request-end/{consultation}', [ChatController::class, 'requestEndSession'])->name('chat.request.end');
     Route::post('/chat/reject-end/{consultation}', [ChatController::class, 'rejectEndSession'])->name('chat.reject.end');
 });
+
+// ==========================================
+// 4. FALLBACK 404 (Halaman tidak ditemukan -> redirect ke Home + pop-up)
+// ==========================================
+Route::fallback(function (\Illuminate\Http\Request $request) {
+    if ($request->expectsJson()) {
+        return response()->json(['message' => 'Halaman tidak ditemukan.'], 404);
+    }
+
+    return redirect()->route('home')->with(
+        'page_not_found',
+        'Maaf, halaman yang Anda cari tidak ditemukan atau sudah tidak tersedia. Anda telah dialihkan ke halaman utama.'
+    );
+});

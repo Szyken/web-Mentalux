@@ -23,7 +23,28 @@ class EnsureRole
         $allowed = array_map('strtolower', $roles);
 
         if (!in_array($userRole, $allowed, true)) {
-            abort(403, 'Akses ditolak. Halaman ini tidak tersedia untuk role Anda.');
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Akses dibatasi. Halaman ini tidak tersedia untuk role Anda.',
+                ], 403);
+            }
+
+            $dashboardRoute = match ($userRole) {
+                'admin' => 'dashboard.admin',
+                'psychologist' => 'dashboard.psychologist',
+                'customer' => 'dashboard.customer',
+                default => 'home',
+            };
+
+            if ($allowed === ['admin']) {
+                $message = 'Maaf, halaman ini khusus untuk Administrator. Anda telah dialihkan kembali ke Dashboard Anda.';
+            } elseif (in_array('psychologist', $allowed, true) && $userRole === 'customer') {
+                $message = 'Maaf, halaman ini hanya tersedia untuk Psikolog. Anda telah dialihkan kembali ke Dashboard Anda.';
+            } else {
+                $message = 'Maaf, halaman yang Anda tuju tidak tersedia untuk akun Anda. Anda telah dialihkan kembali ke Dashboard Anda.';
+            }
+
+            return redirect()->route($dashboardRoute)->with('access_restricted', $message);
         }
 
         return $next($request);

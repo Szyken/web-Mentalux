@@ -16,5 +16,14 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException $e, \Illuminate\Http\Request $request) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Halaman tidak ditemukan.'], 404);
+            }
+
+            return redirect()->route('home')->with(
+                'page_not_found',
+                'Maaf, halaman yang Anda cari tidak ditemukan atau sudah tidak tersedia. Anda telah dialihkan ke halaman utama.'
+            );
+        });
     })->create();
