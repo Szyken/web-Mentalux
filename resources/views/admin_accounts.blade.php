@@ -161,6 +161,7 @@
                                 <th class="py-3">Username</th>
                                 <th class="py-3">Email</th>
                                 <th class="py-3">Role</th>
+                                <th class="py-3">Token Mingguan</th>
                                 <th class="py-3 text-end px-4">Aksi</th>
                             </tr>
                         </thead>
@@ -186,7 +187,46 @@
                                         <span class="badge-role badge-customer"><i class="fas fa-user me-1"></i>Customer</span>
                                     @endif
                                 </td>
+                                <td>
+                                    @if($roleLower === 'customer')
+                                        @php
+                                            $remaining = $user->weekly_tokens_remaining ?? 2;
+                                            $used = $user->weekly_tokens_used ?? 0;
+                                        @endphp
+                                        @if($remaining === 0)
+                                            <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill px-3 py-2" style="font-size: 0.78rem;">
+                                                <i class="fas fa-ticket-alt me-1"></i> 0 / 2 (Habis)
+                                            </span>
+                                        @elseif($remaining === 1)
+                                            <span class="badge bg-warning bg-opacity-15 text-warning-emphasis rounded-pill px-3 py-2" style="font-size: 0.78rem;">
+                                                <i class="fas fa-ticket-alt me-1"></i> Sisa 1 / 2
+                                            </span>
+                                        @else
+                                            <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-3 py-2" style="font-size: 0.78rem;">
+                                                <i class="fas fa-ticket-alt me-1"></i> Sisa 2 / 2
+                                            </span>
+                                        @endif
+                                        @if(!empty($user->quota_reset_at))
+                                            <div class="text-muted mt-1" style="font-size: 0.7rem;">
+                                                Reset: {{ \Carbon\Carbon::parse($user->quota_reset_at)->timezone('Asia/Jakarta')->format('d M, H:i') }}
+                                            </div>
+                                        @endif
+                                    @else
+                                        <span class="text-muted small">-</span>
+                                    @endif
+                                </td>
                                 <td class="text-end px-4">
+                                    <!-- Reset Token Button (khusus Customer) -->
+                                    @if($roleLower === 'customer')
+                                        <form action="{{ route('admin.accounts.reset-token', $user->id) }}" method="POST" class="d-inline me-1">
+                                            @csrf
+                                            <button type="submit" class="btn btn-sm btn-outline-warning rounded-pill px-2"
+                                                    title="Reset Token Mingguan ke 2/2">
+                                                <i class="fas fa-redo-alt me-1"></i>Reset Token
+                                            </button>
+                                        </form>
+                                    @endif
+
                                     <!-- Edit Button -->
                                     <button type="button" class="btn btn-sm btn-outline-primary rounded-circle me-1 js-edit-account"
                                             data-id="{{ $user->id }}"
@@ -215,7 +255,7 @@
                             </tr>
                             @empty
                             <tr>
-                                <td colspan="5" class="text-center py-5">
+                                <td colspan="6" class="text-center py-5">
                                     <i class="fas fa-users fa-3x text-muted mb-3 d-block"></i>
                                     <span class="text-muted">Tidak ada data akun ditemukan.</span>
                                 </td>

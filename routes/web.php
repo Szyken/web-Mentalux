@@ -74,11 +74,14 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('role:customer')->group(function () {
         Route::get('/dashboard/customer', [DashboardController::class, 'customer'])->name('dashboard.customer');
         Route::put('/dashboard/customer/profile', [DashboardController::class, 'updateProfile'])->name('customer.profile.update');
+        Route::post('/dashboard/customer/consultation/{id}/cancel-request', [DashboardController::class, 'requestCancelConsultation'])->name('customer.consultation.cancel');
     });
 
     // --- DASHBOARD PSIKOLOG (khusus psikolog & admin) ---
     Route::middleware('role:psychologist,admin')->group(function () {
         Route::get('/dashboard/psychologist', [DashboardController::class, 'psychologist'])->name('dashboard.psychologist');
+        Route::post('/dashboard/psychologist/consultation/{id}/accept-urgent', [DashboardController::class, 'acceptUrgentConsultation'])->name('psychologist.consultation.accept-urgent');
+        Route::post('/dashboard/psychologist/consultation/{id}/reject-urgent', [DashboardController::class, 'rejectUrgentConsultation'])->name('psychologist.consultation.reject-urgent');
         Route::delete('/dashboard/psychologist/consultation/{id}', [DashboardController::class, 'deleteConsultation'])->name('psychologist.consultation.delete');
 
         // --- FITUR PSIKOLOG (UPLOAD SERTIFIKAT) ---
@@ -104,6 +107,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/dashboard/admin/accounts', [AdminController::class, 'accounts'])->name('admin.accounts');
         Route::post('/dashboard/admin/accounts', [AdminController::class, 'storeAccount'])->name('admin.accounts.store');
         Route::put('/dashboard/admin/accounts/{id}', [AdminController::class, 'updateAccount'])->name('admin.accounts.update');
+        Route::post('/dashboard/admin/accounts/{id}/reset-token', [AdminController::class, 'resetUserToken'])->name('admin.accounts.reset-token');
         Route::delete('/dashboard/admin/accounts/{id}', [AdminController::class, 'deleteAccount'])->name('admin.accounts.delete');
 
         // Kelola Artikel/Edukasi Admin
@@ -111,6 +115,11 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/dashboard/admin/articles', [AdminController::class, 'storeArticle'])->name('admin.articles.store');
         Route::put('/dashboard/admin/articles/{id}', [AdminController::class, 'updateArticle'])->name('admin.articles.update');
         Route::delete('/dashboard/admin/articles/{id}', [AdminController::class, 'deleteArticle'])->name('admin.articles.delete');
+
+        // Kelola Pengajuan Cancel Booking (ACC Admin)
+        Route::get('/dashboard/admin/cancellations', [AdminController::class, 'cancellations'])->name('admin.cancellations');
+        Route::post('/dashboard/admin/cancellations/{id}/approve', [AdminController::class, 'approveCancellation'])->name('admin.cancellations.approve');
+        Route::post('/dashboard/admin/cancellations/{id}/reject', [AdminController::class, 'rejectCancellation'])->name('admin.cancellations.reject');
     });
 
     // --- BOOKING SYSTEM (semua user login) ---

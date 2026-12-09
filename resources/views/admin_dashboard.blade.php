@@ -72,7 +72,7 @@
 
         <h4 class="fw-bold mb-3">Management Tools</h4>
         <div class="row g-3">
-            <div class="col-md-4">
+            <div class="col-md-3">
                 <div class="card h-100 border-0 shadow-sm">
                     <div class="card-body">
                         <h5 class="card-title fw-bold"><i class="fas fa-user-check me-2 text-primary"></i> Verify Psychologists</h5>
@@ -83,7 +83,7 @@
                     </div>
                 </div>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-3">
                 <div class="card h-100 border-0 shadow-sm">
                     <div class="card-body">
                         <h5 class="card-title fw-bold"><i class="fas fa-users-cog me-2 text-info"></i> Manage Accounts</h5>
@@ -94,13 +94,29 @@
                     </div>
                 </div>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-3">
                 <div class="card h-100 border-0 shadow-sm">
                     <div class="card-body">
                         <h5 class="card-title fw-bold"><i class="fas fa-file-alt me-2 text-success"></i> Content & Articles</h5>
                         <p class="card-text text-muted small">Add new education articles or manage videos.</p>
                         <a href="{{ route('admin.articles') }}">
                             <button class="btn btn-outline-success btn-sm">Manage Articles</button>
+                        </a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card h-100 border-0 shadow-sm">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start mb-1">
+                            <h5 class="card-title fw-bold mb-0"><i class="fas fa-calendar-times me-2 text-danger"></i> Cancel Requests</h5>
+                            @if(!empty($pendingCancellations) && $pendingCancellations > 0)
+                                <span class="badge bg-danger rounded-pill">{{ $pendingCancellations }}</span>
+                            @endif
+                        </div>
+                        <p class="card-text text-muted small mt-2">Review customer booking cancellation reasons and approve or reject.</p>
+                        <a href="{{ route('admin.cancellations') }}">
+                            <button class="btn btn-outline-danger btn-sm">Review Requests</button>
                         </a>
                     </div>
                 </div>

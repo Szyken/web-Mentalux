@@ -117,8 +117,19 @@
                     <i class="fas fa-sync-alt"></i> Cek Status Pembayaran
                 </button>
 
-                <a href="{{ url('/chat') }}?doctor={{ urlencode($booking['psikolog_name'] ?? 'Psikolog') }}" class="btn-confirm-primary shadow-sm">
-                    Lanjutkan Ke Sesi Chat <i class="fas fa-arrow-right"></i>
+                @php
+                    $isUrgentBooking = !empty($booking['is_urgent']) || (($booking['jam'] ?? '') === 'Saya Butuh Sekarang (Urgent)');
+                    $bookingWindow = \App\Support\ConsultationSchedule::parseWindow($booking['tanggal'] ?? null, $booking['jam'] ?? null);
+                    $isUpcomingBooking = !$isUrgentBooking && $bookingWindow['start'] && \Carbon\Carbon::now('Asia/Jakarta')->lt($bookingWindow['start']);
+                @endphp
+                <a href="{{ url('/chat') }}?doctor={{ urlencode($booking['psikolog_name'] ?? 'Psikolog') }}&tanggal={{ urlencode($booking['tanggal'] ?? date('Y-m-d')) }}&jam={{ urlencode($booking['jam'] ?? '') }}&urgent={{ $isUrgentBooking ? '1' : '0' }}" class="btn-confirm-primary shadow-sm">
+                    @if($isUrgentBooking)
+                        Kirim Permintaan Urgent ke Psikolog <i class="fas fa-bolt ms-1"></i>
+                    @elseif($isUpcomingBooking)
+                        Konfirmasi Booking &amp; Simpan Jadwal <i class="fas fa-calendar-check ms-1"></i>
+                    @else
+                        Lanjutkan Ke Sesi Chat <i class="fas fa-arrow-right"></i>
+                    @endif
                 </a>
             </div>
             

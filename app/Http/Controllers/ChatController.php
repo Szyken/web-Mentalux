@@ -33,6 +33,29 @@ class ChatController extends Controller
             return redirect('/')->with('error', 'Anda tidak memiliki akses ke konsultasi ini.');
         }
 
+        // Kunci sesi chat jika masih Urgent Menunggu Konfirmasi psikolog
+        if (\App\Support\ConsultationSchedule::isPendingUrgent($consultation)) {
+            $dashboardRoute = $isPsychologist ? 'dashboard.psychologist' : 'dashboard.customer';
+            $msg = $isPsychologist
+                ? 'Silakan klik tombol "Terima & Lanjutkan ke Chat" di Dashboard Psikolog terlebih dahulu untuk memulai sesi urgent ini.'
+                : 'Permintaan konsultasi Urgent Anda sedang menunggu konfirmasi dari psikolog. Setelah diterima, ruang chat akan otomatis terbuka.';
+
+            return redirect()->route($dashboardRoute)->with('access_restricted', $msg);
+        }
+
+        // Kunci sesi chat jika belum masuk hari & jam jadwal konsultasi (status Upcoming)
+        if (\App\Support\ConsultationSchedule::isUpcoming($consultation)) {
+            $scheduledDay = \Carbon\Carbon::parse($consultation->scheduled_date, 'Asia/Jakarta');
+            $formattedDate = $scheduledDay->translatedFormat('l, d M Y');
+            $timeText = !empty($consultation->scheduled_time) ? " pukul {$consultation->scheduled_time}" : '';
+            $dashboardRoute = $isPsychologist ? 'dashboard.psychologist' : 'dashboard.customer';
+
+            return redirect()->route($dashboardRoute)->with(
+                'access_restricted',
+                "Sesi konsultasi ini masih berstatus Upcoming ({$formattedDate}{$timeText}). Ruang chat baru dapat dibuka saat jam konsultasi dimulai."
+            );
+        }
+
         // Tentukan role user di chat ini
         $userRole = $isPatient ? 'patient' : 'psychologist';
 
@@ -64,6 +87,7 @@ class ChatController extends Controller
             'userId' => $user->id,
             'partnerName' => $partnerName,
             'consultationId' => $consultationId,
+            'sessionEndIso' => \App\Support\ConsultationSchedule::endTimestampIso($consultation),
         ]);
     }
 
@@ -94,6 +118,15 @@ class ChatController extends Controller
 
         if (!$isPatient && !$isPsychologist) {
             return response()->json(['error' => 'Akses ditolak'], 403);
+        }
+
+        // Pastikan chat belum bisa dikirim jika Urgent masih pending atau jadwal belum dimulai
+        if (\App\Support\ConsultationSchedule::isPendingUrgent($consultation)) {
+            return response()->json(['error' => 'Permintaan konsultasi urgent masih menunggu konfirmasi psikolog.'], 403);
+        }
+
+        if (\App\Support\ConsultationSchedule::isUpcoming($consultation)) {
+            return response()->json(['error' => 'Sesi konsultasi belum dimulai. Chat baru dapat dikirim saat jam jadwal tiba.'], 403);
         }
 
         $senderRole = $isPatient ? 'patient' : 'psychologist';
@@ -138,6 +171,15 @@ class ChatController extends Controller
 
         if (!$isPatient && !$isPsychologist) {
             return response()->json(['error' => 'Akses ditolak'], 403);
+        }
+
+        // Pastikan chat belum bisa dikirim jika Urgent masih pending atau jadwal belum dimulai
+        if (\App\Support\ConsultationSchedule::isPendingUrgent($consultation)) {
+            return response()->json(['error' => 'Permintaan konsultasi urgent masih menunggu konfirmasi psikolog.'], 403);
+        }
+
+        if (\App\Support\ConsultationSchedule::isUpcoming($consultation)) {
+            return response()->json(['error' => 'Sesi konsultasi belum dimulai. Chat baru dapat dikirim saat jam jadwal tiba.'], 403);
         }
 
         // Ambil pesan baru setelah afterId

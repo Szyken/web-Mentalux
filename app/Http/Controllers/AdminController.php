@@ -22,8 +22,13 @@ class AdminController extends Controller
     {
         $this->authorizeAdmin();
 
-        // 1. Hitung Total Psikolog (Real dari Database)
-        $totalPsychologists = Psychologist::count();
+        // 1. Hitung Total Psikolog Aktif (akun psikolog yang sertifikatnya sudah di-approve)
+        $totalPsychologists = DB::table('psychologist_certificates')
+            ->join('account', 'psychologist_certificates.psychologist_id', '=', 'account.id')
+            ->whereRaw('LOWER(account.role) = ?', ['psychologist'])
+            ->where('psychologist_certificates.status', 'approved')
+            ->distinct('psychologist_certificates.psychologist_id')
+            ->count('psychologist_certificates.psychologist_id');
 
         // 2. Hitung Total User
         try {
@@ -35,8 +40,13 @@ class AdminController extends Controller
         // 3. Hitung Total Sesi (Dummy dulu kalau belum ada tabel booking)
         $totalSessions = 150; // Angka pura-pura dulu
 
+        // 4. Hitung Pengajuan Cancel Pending
+        $pendingCancellations = DB::table('consultations')
+            ->where('cancel_status', 'pending')
+            ->count();
+
         // Kirim semua variabel ke View 'admin_dashboard'
-        return view('admin_dashboard', compact('totalPsychologists', 'totalUsers', 'totalSessions'));
+        return view('admin_dashboard', compact('totalPsychologists', 'totalUsers', 'totalSessions', 'pendingCancellations'));
     }
 
     public function verifications()
@@ -150,6 +160,19 @@ class AdminController extends Controller
 
         $users = $query->paginate(10)->withQueryString();
 
+        // Hitung token booking mingguan (maks. 2/minggu) untuk setiap customer
+        $users->getCollection()->transform(function ($u) {
+            if (strtolower((string) $u->role) === 'customer') {
+                $used = \App\Support\ConsultationSchedule::weeklyBookingsQuery($u->id, $u->quota_reset_at ?? null)->count();
+                $u->weekly_tokens_used = $used;
+                $u->weekly_tokens_remaining = max(0, \App\Support\ConsultationSchedule::WEEKLY_TOKEN_LIMIT - $used);
+            } else {
+                $u->weekly_tokens_used = null;
+                $u->weekly_tokens_remaining = null;
+            }
+            return $u;
+        });
+
         return view('admin_accounts', compact('users', 'search', 'roleFilter'));
     }
 
@@ -172,6 +195,19 @@ class AdminController extends Controller
         ]);
 
         return back()->with('success', 'Akun baru berhasil dibuat!');
+    }
+
+    public function resetUserToken($id)
+    {
+        $this->authorizeAdmin();
+
+        $user = User::findOrFail($id);
+
+        DB::table('account')->where('id', $user->id)->update([
+            'quota_reset_at' => now(),
+        ]);
+
+        return back()->with('success', "Token booking mingguan untuk {$user->username} berhasil direset menjadi 2/2!");
     }
 
     public function updateAccount(Request $request, $id)
@@ -336,5 +372,73 @@ class AdminController extends Controller
         DB::table('articles')->where('id', $id)->delete();
 
         return back()->with('success', 'Artikel berhasil dihapus!');
+    }
+
+    // ====================================================
+    // KELOLA PENGAJUAN CANCEL BOOKING (ACC ADMIN)
+    // ====================================================
+
+    public function cancellations()
+    {
+        $this->authorizeAdmin();
+
+        $requests = DB::table('consultations')
+            ->leftJoin('account', 'consultations.patient_id', '=', 'account.id')
+            ->whereNotNull('consultations.cancel_status')
+            ->select(
+                'consultations.*',
+                'account.username as patient_name',
+                'account.email as patient_email'
+            )
+            ->orderByRaw("CASE WHEN consultations.cancel_status = 'pending' THEN 0 ELSE 1 END")
+            ->orderBy('consultations.cancel_requested_at', 'desc')
+            ->get();
+
+        return view('admin_cancellations', compact('requests'));
+    }
+
+    public function approveCancellation($id)
+    {
+        $this->authorizeAdmin();
+
+        $consult = DB::table('consultations')
+            ->where('id', $id)
+            ->where('cancel_status', 'pending')
+            ->first();
+
+        if (!$consult) {
+            return back()->with('error', 'Pengajuan pembatalan tidak ditemukan atau sudah diproses.');
+        }
+
+        DB::table('consultations')->where('id', $id)->update([
+            'cancel_status' => 'approved',
+            'status' => 'ended',
+            'cancel_reviewed_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', 'Pengajuan pembatalan booking berhasil di-ACC. Sesi telah dibatalkan dan kuota booking customer dikembalikan.');
+    }
+
+    public function rejectCancellation($id)
+    {
+        $this->authorizeAdmin();
+
+        $consult = DB::table('consultations')
+            ->where('id', $id)
+            ->where('cancel_status', 'pending')
+            ->first();
+
+        if (!$consult) {
+            return back()->with('error', 'Pengajuan pembatalan tidak ditemukan atau sudah diproses.');
+        }
+
+        DB::table('consultations')->where('id', $id)->update([
+            'cancel_status' => 'rejected',
+            'cancel_reviewed_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', 'Pengajuan pembatalan ditolak. Jadwal konsultasi customer tetap berlaku.');
     }
 }

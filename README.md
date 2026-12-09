@@ -57,11 +57,25 @@ Aplikasi menggunakan pembagian hak akses (*role-based access control*) untuk mem
 | `/chat/{session_id}` | Customer & Psychologist | Ruang konsultasi dua arah dengan indikator *Online*, lampiran file, dan tombol *End Session* |
 | `/psychologist/dashboard` | Psychologist | Informasi pendapatan bulanan, *banner* status verifikasi, dan daftar *Upcoming Appointments* |
 | `/psychologist/certificate` | Psychologist | Form manajemen dan unggah dokumen sertifikat izin praktik (PDF, maks. 10 MB) |
-| `/admin/dashboard` | Admin | Statistik *Total Users*, *Psychologists*, *Total Sessions*, dan navigasi *Management Tools* |
+| `/dashboard/admin` | Admin | Statistik *Total Users*, *Psychologists* (khusus psikolog aktif terverifikasi), *Total Sessions*, dan navigasi *Management Tools* |
 | `/dashboard/admin/verifications` | Admin | Tabel verifikasi sertifikat psikolog (pratinjau PDF, tanggal unggah, status *Pending/Verified*, tombol aksi *Approve/Reject/Revoke*) |
-| `/dashboard/admin/accounts` | Admin | Manajemen akun (`Customer`, `Psychologist`, `Admin`) dengan filter role serta tambah/ubah/hapus akun |
+| `/dashboard/admin/accounts` | Admin | Manajemen akun (`Customer`, `Psychologist`, `Admin`) dengan filter role, pantau **Token Booking Mingguan**, tombol **Reset Token**, serta tambah/ubah/hapus akun |
 | `/dashboard/admin/articles` | Admin | Pengelolaan artikel edukasi kesehatan mental dengan sanitasi HTML otomatis |
+| `/dashboard/admin/cancellations` | Admin | Peninjauan pengajuan **Cancel Booking** dari customer beserta alasan pembatalan (*ACC Cancel* / *Tolak*) |
 | `/*` (Fallback 404) | Semua | URL yang tidak ditemukan otomatis dialihkan ke `/` (Home) disertai pop-up **Halaman Tidak Ditemukan** |
+
+## Fitur Utama & Aturan Konsultasi
+
+| Fitur | Ringkasan |
+| --- | --- |
+| **Jangka Waktu & Jam Real-Time (WIB)** | Seluruh jadwal menggunakan zona waktu `Asia/Jakarta` (WIB) dengan jam *real-time*. Customer hanya dapat memilih tanggal hingga **7 hari (1 minggu)** ke depan, dan slot jam yang sudah lewat pada hari ini otomatis dinonaktifkan (**Sudah Lewat**). |
+| **Sistem Token Booking Mingguan** | Setiap customer dibatasi maksimal **1 booking per hari** dan **2 booking per minggu (2 token)**. Admin dapat memantau sisa token tiap customer (`Sisa 2/2`, `Sisa 1/2`, `0/2 Habis`) dan melakukan **Reset Token** di halaman Kelola Akun tanpa menghapus riwayat chat. |
+| **Opsi "Saya Butuh Sekarang (Urgent)"** | Selain 4 slot reguler (`10.00–21.00 WIB`), tersedia opsi **Saya Butuh Sekarang (Urgent)** khusus hari ini yang memerlukan konfirmasi psikolog. Psikolog dapat menekan **Terima & Lanjutkan ke Chat** (langsung membuka sesi 2 jam) atau **Tolak**. |
+| **Status Sesi Otomatis (`Upcoming`, `Active`, `Ended`, `Cancelled`)** | Sesi yang belum masuk hari/jam jadwalnya tampil berstatus **Upcoming** dan ruang chat terkunci hingga jam konsultasi tiba. Sesi otomatis berstatus **Active** saat jam konsul dimulai, **Ended** setelah disepakati berakhir, dan **Cancelled** bila pembatalan di-ACC Admin. |
+| **Countdown & Reminder 5 Menit di Chat** | Ruang chat menampilkan *countdown* sisa waktu sesi secara *real-time*. Saat sisa waktu **≤ 5 menit**, muncul banner peringatan live dan notifikasi toast pengingat sisa menit & detik konsultasi. |
+| **Sensor Kata Kasar (Klik untuk Lihat)** | Kata kasar/umpatan (Indonesia & Inggris) di ruang chat otomatis disensor (`a****g`, `b*****t`, dll.) agar tampilan tetap sopan, namun dapat **diklik** untuk menampilkan atau menyembunyikan kata aslinya. |
+| **Cancel Booking dengan Alasan & ACC Admin** | Customer dapat mengajukan **Cancel Booking** dengan mengisi alasan pembatalan (tidak dapat dilakukan jika customer sudah mulai mengirim pesan di ruang chat). Admin meninjau alasan di `/dashboard/admin/cancellations` — jika di-**ACC**, status berubah menjadi **Cancelled** dan token booking customer otomatis dikembalikan. |
+| **Dashboard Psikolog dengan Filter Dropdown** | Dilengkapi jam *real-time* WIB dan filter dropdown rapi untuk menyaring daftar konsultasi berdasarkan **Semua**, **Hari Ini**, **Besok**, **Minggu Ini**, **Upcoming**, **Aktif**, **Selesai**, dan **Cancelled**. |
 
 ## Keamanan & Penanganan Akses
 

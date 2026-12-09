@@ -58,21 +58,83 @@ class BookingController extends Controller
             }
         }
 
-        return view('booking', compact('name', 'timeSlots', 'psikolog'));
+        // Hitung kuota booking user dalam 7 hari (1 minggu) ke depan & tanggal yang sudah dibooking
+        $quotaResetAt = Auth::user()->quota_reset_at ?? null;
+        $existingBookings = \App\Support\ConsultationSchedule::weeklyBookingsQuery(Auth::id(), $quotaResetAt)
+            ->selectRaw('COALESCE(scheduled_date, DATE(created_at)) as booking_date')
+            ->get();
+
+        $bookedDates = $existingBookings->pluck('booking_date')->unique()->values()->all();
+        $weeklyBookingCount = $existingBookings->count();
+        $reachedWeeklyLimit = $weeklyBookingCount >= \App\Support\ConsultationSchedule::WEEKLY_TOKEN_LIMIT;
+
+        return view('booking', compact('name', 'timeSlots', 'psikolog', 'bookedDates', 'weeklyBookingCount', 'reachedWeeklyLimit'));
     }
 
     public function store(Request $request)
     {
-        // Validasi
+        $today = \Carbon\Carbon::today('Asia/Jakarta')->format('Y-m-d');
+        $maxDate = \Carbon\Carbon::today('Asia/Jakarta')->addDays(6)->format('Y-m-d');
+
+        // Validasi (jangka waktu booking maksimal 7 hari / 1 minggu ke depan)
         $data = $request->validate([
             'psikolog_name' => 'required',
-            'tanggal' => 'required',
+            'tanggal' => ['required', 'date', 'after_or_equal:' . $today, 'before_or_equal:' . $maxDate],
             'jam' => 'required',
+        ], [
+            'tanggal.after_or_equal' => 'Tanggal konsultasi tidak boleh sebelum hari ini.',
+            'tanggal.before_or_equal' => 'Pendaftaran jadwal hanya tersedia maksimal 7 hari (1 minggu) ke depan. Jadwal bulan depan atau tahun depan belum dibuka.',
         ]);
+
+        // Cek batas maksimal 2 booking dalam 1 minggu (7 hari)
+        $quotaResetAt = Auth::user()->quota_reset_at ?? null;
+        $weeklyBookingCount = \App\Support\ConsultationSchedule::weeklyBookingsQuery(Auth::id(), $quotaResetAt)->count();
+
+        if ($weeklyBookingCount >= \App\Support\ConsultationSchedule::WEEKLY_TOKEN_LIMIT) {
+            return back()
+                ->withErrors(['tanggal' => 'Batas booking tercapai! Anda sudah memiliki maksimal 2 jadwal konsultasi dalam 1 minggu ini.'])
+                ->withInput();
+        }
+
+        // Cek apakah customer sudah booking pada tanggal yang sama (maksimal 1 booking per hari)
+        $alreadyBookedThatDay = \App\Support\ConsultationSchedule::weeklyBookingsQuery(Auth::id(), $quotaResetAt)
+            ->whereRaw('COALESCE(scheduled_date, DATE(created_at)) = ?', [$data['tanggal']])
+            ->exists();
+
+        if ($alreadyBookedThatDay) {
+            return back()
+                ->withErrors(['tanggal' => 'Anda sudah memiliki jadwal booking pada tanggal tersebut. Setiap akun hanya dapat booking 1 kali per hari.'])
+                ->withInput();
+        }
+
+        $isUrgent = ($data['jam'] === 'Saya Butuh Sekarang (Urgent)');
+        $data['is_urgent'] = $isUrgent;
+
+        if ($isUrgent && $data['tanggal'] !== $today) {
+            return back()
+                ->withErrors(['jam' => 'Opsi "Saya Butuh Sekarang (Urgent)" hanya tersedia untuk hari ini.'])
+                ->withInput();
+        }
+
+        // Cek jika booking reguler untuk hari ini, pastikan jam sesi belum lewat (real-time WIB)
+        $nowWib = \Carbon\Carbon::now('Asia/Jakarta');
+        if (!$isUrgent && $data['tanggal'] === $nowWib->format('Y-m-d')) {
+            if (preg_match('/-\s*(\d{2})\.(\d{2})/', $data['jam'], $matches)) {
+                $slotEnd = \Carbon\Carbon::today('Asia/Jakarta')->setTime((int) $matches[1], (int) $matches[2]);
+                if ($nowWib->greaterThanOrEqualTo($slotEnd)) {
+                    return back()
+                        ->withErrors(['jam' => 'Slot jam ' . $data['jam'] . ' untuk hari ini sudah lewat. Silakan pilih jam atau hari lain.'])
+                        ->withInput();
+                }
+            }
+        }
 
         $data['price'] = 'Rp 200.000';
 
-        return redirect('/payment')->with('bookingData', $data);
+        // Simpan ke session agar tetap tersedia saat konfirmasi pembayaran
+        session()->put('bookingData', $data);
+
+        return redirect('/payment');
     }
 
 
@@ -145,39 +207,106 @@ class BookingController extends Controller
                 ->with('error', 'Gagal! Akun login Psikolog tidak ditemukan atau belum aktif.');
         }
 
-        // Cek apakah sudah ada konsultasi aktif dengan psikolog ini
+        $booking = session('bookingData');
+        $today = \Carbon\Carbon::today('Asia/Jakarta')->format('Y-m-d');
+        $maxDate = \Carbon\Carbon::today('Asia/Jakarta')->addDays(6)->format('Y-m-d');
+
+        $scheduledDate = $booking['tanggal'] ?? $request->query('tanggal') ?? $today;
+        $scheduledTime = $booking['jam'] ?? $request->query('jam') ?? null;
+        $isUrgent = !empty($booking['is_urgent'])
+            || $request->query('urgent') == '1'
+            || ($scheduledTime === 'Saya Butuh Sekarang (Urgent)');
+
+        if ($isUrgent) {
+            $scheduledDate = $today;
+            $scheduledTime = 'Urgent (Menunggu Konfirmasi)';
+        }
+
+        // Cek apakah sudah ada konsultasi aktif dengan psikolog ini pada tanggal yang sama
         $existingConsultation = DB::table('consultations')
             ->where('patient_id', $user->id)
             ->where('psychologist_name', $doctorName)
+            ->whereRaw('COALESCE(scheduled_date, DATE(created_at)) = ?', [$scheduledDate])
             ->where('status', 'active')
             ->first();
 
         if ($existingConsultation) {
-            // Kalau sudah ada, langsung masuk ke chat room yang sama
+            session()->forget('bookingData');
+            if (\App\Support\ConsultationSchedule::isPendingUrgent($existingConsultation)) {
+                return redirect()->route('dashboard.customer')
+                    ->with('success', "Permintaan konsultasi Urgent Anda ke {$doctorName} sudah terkirim dan sedang menunggu konfirmasi psikolog.");
+            }
+            if (\App\Support\ConsultationSchedule::isUpcoming($existingConsultation)) {
+                $formattedDate = \Carbon\Carbon::parse($scheduledDate, 'Asia/Jakarta')->translatedFormat('l, d M Y');
+                return redirect()->route('dashboard.customer')
+                    ->with('success', "Jadwal konsultasi dengan {$doctorName} berstatus Upcoming. Sesi chat baru dapat dibuka pada {$formattedDate}" . ($scheduledTime ? " pukul {$scheduledTime}" : '') . ".");
+            }
             return redirect()->route('chat.room', $existingConsultation->id);
         }
 
-        // Buat konsultasi baru
+        // Validasi ulang batas 1 booking/hari & maksimal 2 booking/minggu
+        $quotaResetAt = $user->quota_reset_at ?? null;
+        $alreadyBookedThatDay = \App\Support\ConsultationSchedule::weeklyBookingsQuery($user->id, $quotaResetAt)
+            ->whereRaw('COALESCE(scheduled_date, DATE(created_at)) = ?', [$scheduledDate])
+            ->exists();
+
+        if ($alreadyBookedThatDay) {
+            session()->forget('bookingData');
+            return redirect()->route('dashboard.customer')
+                ->with('access_restricted', 'Anda sudah memiliki jadwal booking pada tanggal tersebut. Setiap akun hanya dapat booking 1 kali per hari.');
+        }
+
+        $weeklyBookingCount = \App\Support\ConsultationSchedule::weeklyBookingsQuery($user->id, $quotaResetAt)->count();
+
+        if ($weeklyBookingCount >= 2) {
+            session()->forget('bookingData');
+            return redirect()->route('dashboard.customer')
+                ->with('access_restricted', 'Batas booking tercapai! Anda sudah memiliki maksimal 2 jadwal konsultasi dalam 1 minggu ini.');
+        }
+
+        // Buat konsultasi baru dengan jadwal yang dipilih
         $consultationId = DB::table('consultations')->insertGetId([
             'patient_id' => $user->id,
             'psychologist_id' => $psychologistId,
             'psychologist_name' => $doctorName,
+            'scheduled_date' => $scheduledDate,
+            'scheduled_time' => $scheduledTime,
+            'is_urgent' => $isUrgent,
+            'urgent_status' => $isUrgent ? 'pending' : null,
             'status' => 'active',
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
-        // Buat pesan pembuka otomatis dari psikolog
-        DB::table('chat_messages')->insert([
-            'consultation_id' => $consultationId,
-            'sender_id' => $psychologistId ?? $user->id,
-            'sender_role' => 'psychologist',
-            'message' => "Halo, selamat datang! 👋\nSaya {$doctorName}. Bagaimana perasaan Anda hari ini? Ada yang bisa saya bantu?",
-            'is_read' => false,
-            'created_at' => now(),
-        ]);
+        // Untuk booking reguler, langsung buat pesan pembuka; untuk Urgent, dibuat saat psikolog menerima
+        if (!$isUrgent) {
+            DB::table('chat_messages')->insert([
+                'consultation_id' => $consultationId,
+                'sender_id' => $psychologistId ?? $user->id,
+                'sender_role' => 'psychologist',
+                'message' => "Halo, selamat datang! 👋\nSaya {$doctorName}. Bagaimana perasaan Anda hari ini? Ada yang bisa saya bantu?",
+                'is_read' => false,
+                'created_at' => now(),
+            ]);
+        }
 
-        // Redirect ke chat room
+        session()->forget('bookingData');
+
+        // Jika Urgent: tunggu konfirmasi psikolog dulu
+        if ($isUrgent) {
+            return redirect()->route('dashboard.customer')
+                ->with('success', "Permintaan konsultasi Urgent telah dikirim ke {$doctorName}! Silakan tunggu konfirmasi dari psikolog. Setelah diterima, tombol chat akan langsung aktif di dashboard Anda.");
+        }
+
+        // Jika belum masuk jam/hari konsul (Upcoming), chat belum bisa dibuka sekarang
+        $window = \App\Support\ConsultationSchedule::parseWindow($scheduledDate, $scheduledTime);
+        if ($window['start'] && \Carbon\Carbon::now('Asia/Jakarta')->lt($window['start'])) {
+            $formattedDate = \Carbon\Carbon::parse($scheduledDate, 'Asia/Jakarta')->translatedFormat('l, d M Y');
+            return redirect()->route('dashboard.customer')
+                ->with('success', "Booking berhasil! Sesi dengan {$doctorName} berstatus Upcoming dan ruang chat baru terbuka pada {$formattedDate}" . ($scheduledTime ? " pukul {$scheduledTime}" : '') . ".");
+        }
+
+        // Redirect ke chat room jika sudah masuk jam konsul
         return redirect()->route('chat.room', $consultationId);
     }
 }

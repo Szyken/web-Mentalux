@@ -36,6 +36,14 @@
         </div>
 
         <div class="d-flex align-items-center gap-2">
+            {{-- Live Countdown Sisa Waktu Sesi --}}
+            @if(!empty($sessionEndIso))
+                <span class="badge rounded-pill bg-primary bg-opacity-10 text-primary px-3 py-2 d-inline-flex align-items-center gap-1" id="sessionTimerBadge" style="font-size: 0.78rem; font-weight: 600;">
+                    <i class="fas fa-hourglass-half"></i>
+                    <span id="sessionTimerText">--:--</span>
+                </span>
+            @endif
+
             {{-- Notifikasi Badge --}}
             <span class="notification-badge d-none" id="notifBadge">
                 <i class="fas fa-bell"></i>
@@ -47,6 +55,15 @@
             </button>
         </div>
     </div>
+
+    {{-- Banner Reminder 5 Menit Terakhir --}}
+    @if(!empty($sessionEndIso))
+    <div id="fiveMinuteReminder" class="d-none px-3 py-2 text-center fw-semibold small"
+         style="background: linear-gradient(90deg, #fff3cd, #ffe69c); color: #664d03; border-bottom: 1px solid #ffda6a;">
+        <i class="fas fa-bell me-1"></i>
+        <span id="fiveMinuteReminderText">Sisa waktu konsultasi Anda tinggal kurang dari 5 menit lagi!</span>
+    </div>
+    @endif
 
     {{-- Area Chat (Scrollable) --}}
     <div class="chat-area" id="chatBox">
@@ -60,7 +77,7 @@
         @foreach($messages as $msg)
             <div class="message-bubble message-{{ $msg->sender_id == $userId ? 'out' : 'in' }} chat-animate-in"
                  data-message-id="{{ $msg->id }}">
-                {!! nl2br(e($msg->message)) !!}
+                {!! \App\Support\ProfanityFilter::formatHtml($msg->message) !!}
                 <span class="message-time">
                     {{ \Carbon\Carbon::parse($msg->created_at)->format('H:i') }}
                     @if($msg->sender_id == $userId)
@@ -126,6 +143,38 @@
         }
         #endSessionMini:hover {
             transform: scale(1.1);
+        }
+
+        /* Kata kasar tersensor — klik untuk melihat kata asli */
+        .censored-word {
+            display: inline-block;
+            padding: 0 6px;
+            border-radius: 6px;
+            background: rgba(15, 23, 42, 0.14);
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            cursor: pointer;
+            user-select: none;
+            transition: background 0.18s ease, opacity 0.18s ease;
+        }
+        .censored-word:hover {
+            background: rgba(15, 23, 42, 0.24);
+        }
+        .message-out .censored-word {
+            background: rgba(255, 255, 255, 0.22);
+            color: #ffffff;
+        }
+        .message-out .censored-word:hover {
+            background: rgba(255, 255, 255, 0.34);
+        }
+        .censored-word.revealed {
+            background: rgba(220, 53, 69, 0.14);
+            color: #b02a37;
+            letter-spacing: normal;
+        }
+        .message-out .censored-word.revealed {
+            background: rgba(255, 193, 7, 0.28);
+            color: #fff3cd;
         }
     </style>
 
@@ -410,6 +459,62 @@
             document.getElementById('endSessionAgreement').classList.remove('d-none');
         }
         // ==========================================
+        // SENSOR KATA KASAR (KLIK UNTUK LIHAT)
+        // ==========================================
+        const PROFANITY_WORDS = @json(\App\Support\ProfanityFilter::words());
+        const PROFANITY_REGEX = new RegExp(
+            '\\b(' + PROFANITY_WORDS.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')\\b',
+            'gi'
+        );
+
+        function maskProfanityWord(word) {
+            if (word.length <= 2) return '*'.repeat(word.length);
+            return word[0] + '*'.repeat(word.length - 2) + word[word.length - 1];
+        }
+
+        function formatMessageWithCensor(text) {
+            const safeText = text.replace(/&/g, '&amp;')
+                                 .replace(/</g, '&lt;')
+                                 .replace(/>/g, '&gt;')
+                                 .replace(/"/g, '&quot;');
+
+            const censored = safeText.replace(PROFANITY_REGEX, (match) => {
+                const masked = maskProfanityWord(match);
+                return `<span class="censored-word" role="button" tabindex="0" data-original="${match}" data-masked="${masked}" data-revealed="0" title="Kata disensor — klik untuk lihat/sembunyikan">${masked}</span>`;
+            });
+
+            return censored.replace(/\n/g, '<br>');
+        }
+
+        function toggleCensoredWord(el) {
+            const isRevealed = el.getAttribute('data-revealed') === '1';
+            if (isRevealed) {
+                el.textContent = el.getAttribute('data-masked');
+                el.setAttribute('data-revealed', '0');
+                el.classList.remove('revealed');
+            } else {
+                el.textContent = el.getAttribute('data-original');
+                el.setAttribute('data-revealed', '1');
+                el.classList.add('revealed');
+            }
+        }
+
+        // Event delegation untuk klik kata tersensor di seluruh chatBox
+        chatBox.addEventListener('click', function (e) {
+            const target = e.target.closest('.censored-word');
+            if (target) toggleCensoredWord(target);
+        });
+        chatBox.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ' ') {
+                const target = e.target.closest('.censored-word');
+                if (target) {
+                    e.preventDefault();
+                    toggleCensoredWord(target);
+                }
+            }
+        });
+
+        // ==========================================
         // RENDER CHAT BUBBLE
         // ==========================================
         function addMessage(text, type, timestamp, messageId, animate) {
@@ -423,11 +528,8 @@
             div.className = `message-bubble message-${type}${animate ? ' chat-animate-in' : ''}`;
             div.setAttribute('data-message-id', messageId);
 
-            // Escape HTML & convert newlines
-            const safeText = text.replace(/&/g, '&amp;')
-                                 .replace(/</g, '&lt;')
-                                 .replace(/>/g, '&gt;')
-                                 .replace(/\n/g, '<br>');
+            // Escape HTML, sensor kata kasar (klik untuk buka), & convert newlines
+            const safeText = formatMessageWithCensor(text);
 
             const checkIcon = type === 'out' 
                 ? '<i class="fas fa-check text-muted ms-1" style="font-size: 10px;"></i>' 
@@ -474,6 +576,80 @@
                 sendMessage();
             }
         });
+
+        // ==========================================
+        // COUNTDOWN SISA WAKTU & REMINDER 5 MENIT
+        // ==========================================
+        const SESSION_END_ISO = @json($sessionEndIso ?? null);
+        if (SESSION_END_ISO) {
+            const endTimeMs = new Date(SESSION_END_ISO).getTime();
+            const timerBadge = document.getElementById('sessionTimerBadge');
+            const timerText = document.getElementById('sessionTimerText');
+            const reminderBar = document.getElementById('fiveMinuteReminder');
+            const reminderText = document.getElementById('fiveMinuteReminderText');
+            let fiveMinPopupShown = false;
+
+            function updateSessionCountdown() {
+                const diffSec = Math.floor((endTimeMs - Date.now()) / 1000);
+
+                if (diffSec <= 0) {
+                    if (timerText) timerText.textContent = '00:00';
+                    if (timerBadge) {
+                        timerBadge.className = 'badge rounded-pill bg-danger bg-opacity-10 text-danger px-3 py-2 d-inline-flex align-items-center gap-1';
+                    }
+                    if (reminderBar && reminderText) {
+                        reminderBar.classList.remove('d-none');
+                        reminderBar.style.background = 'linear-gradient(90deg, #f8d7da, #f5c2c7)';
+                        reminderBar.style.color = '#842029';
+                        reminderText.textContent = 'Waktu sesi konsultasi telah selesai. Silakan klik "End Session" jika sesi telah berakhir.';
+                    }
+                    return;
+                }
+
+                const hrs = Math.floor(diffSec / 3600);
+                const mins = Math.floor((diffSec % 3600) / 60);
+                const secs = diffSec % 60;
+                const pad = n => String(n).padStart(2, '0');
+
+                if (timerText) {
+                    timerText.textContent = hrs > 0
+                        ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}`
+                        : `${pad(mins)}:${pad(secs)}`;
+                }
+
+                // Tampilkan reminder saat sisa waktu <= 5 menit (300 detik)
+                if (diffSec <= 300) {
+                    if (timerBadge) {
+                        timerBadge.className = 'badge rounded-pill bg-warning text-dark px-3 py-2 d-inline-flex align-items-center gap-1';
+                    }
+                    if (reminderBar && reminderText) {
+                        reminderBar.classList.remove('d-none');
+                        const sisaMenit = Math.floor(diffSec / 60);
+                        const sisaDetik = diffSec % 60;
+                        reminderText.textContent = sisaMenit > 0
+                            ? `Reminder: Sisa waktu konsultasi tinggal ${sisaMenit} menit ${sisaDetik} detik lagi!`
+                            : `Reminder: Sisa waktu konsultasi tinggal ${sisaDetik} detik lagi!`;
+                    }
+
+                    if (!fiveMinPopupShown) {
+                        fiveMinPopupShown = true;
+                        Swal.fire({
+                            toast: true,
+                            position: 'top-end',
+                            icon: 'warning',
+                            title: 'Sisa Waktu 5 Menit!',
+                            text: 'Sesi konsultasi Anda akan segera berakhir dalam kurang dari 5 menit.',
+                            showConfirmButton: false,
+                            timer: 5000,
+                            timerProgressBar: true
+                        });
+                    }
+                }
+            }
+
+            updateSessionCountdown();
+            setInterval(updateSessionCountdown, 1000);
+        }
 
         // Cleanup saat user pergi
         window.addEventListener('beforeunload', () => {

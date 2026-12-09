@@ -211,6 +211,10 @@
                         @endif
                     </h2>
                     <p class="mb-0 opacity-75">Clinical Psychologist</p>
+                    <small class="d-inline-flex align-items-center gap-1 mt-1 px-2 py-1 rounded-pill" style="background: rgba(255,255,255,0.16); font-size: 0.78rem;">
+                        <i class="fas fa-clock"></i>
+                        <span id="psychologistLiveClock">Memuat waktu...</span>
+                    </small>
                 </div>
 
                 <div class="ms-auto text-end d-none d-md-block">
@@ -330,19 +334,91 @@
                     <h4 class="fw-bold mb-0 section-title">
                         <i class="fas fa-calendar-alt text-primary me-2"></i>Consultations
                     </h4>
-                    <!-- Quick Filters -->
-                    <div class="btn-group btn-group-sm rounded-pill shadow-sm bg-white p-1" role="group">
-                        <button type="button" class="btn btn-primary rounded-pill px-3 active filter-btn" data-filter="all">Semua</button>
-                        <button type="button" class="btn btn-light rounded-pill px-3 filter-btn" data-filter="today">Hari Ini</button>
-                        <button type="button" class="btn btn-light rounded-pill px-3 filter-btn" data-filter="tomorrow">Besok</button>
-                        <button type="button" class="btn btn-light rounded-pill px-3 filter-btn" data-filter="active">Aktif</button>
-                        <button type="button" class="btn btn-light rounded-pill px-3 filter-btn" data-filter="ended">Selesai</button>
+                    <!-- Filter Dropdown (6 opsi) -->
+                    @php
+                        $appointmentsCol = collect($appointments);
+                        $countAll = $appointmentsCol->count();
+                        $countToday = $appointmentsCol->where('date_type', 'today')->count();
+                        $countTomorrow = $appointmentsCol->where('date_type', 'tomorrow')->count();
+                        $countWeek = $appointmentsCol->where('is_this_week', true)->count();
+                        $countUpcoming = $appointmentsCol->where('status', 'Upcoming')->count();
+                        $countActive = $appointmentsCol->where('status', 'Active')->count();
+                        $countEnded = $appointmentsCol->where('status', 'Ended')->count();
+                        $countCancelled = $appointmentsCol->where('status', 'Cancelled')->count();
+                    @endphp
+                    <div class="dropdown">
+                        <button class="btn btn-white bg-white border rounded-pill shadow-sm px-3 py-2 dropdown-toggle d-flex align-items-center gap-2 fw-semibold text-dark"
+                                type="button" id="consultationFilterDropdown" data-bs-toggle="dropdown" aria-expanded="false" style="font-size: 0.88rem;">
+                            <i class="fas fa-filter text-primary"></i>
+                            <span id="currentFilterLabel">Semua ({{ $countAll }})</span>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end border-0 shadow rounded-4 p-2" aria-labelledby="consultationFilterDropdown" style="min-width: 210px;">
+                            <li>
+                                <button type="button" class="dropdown-item rounded-3 d-flex align-items-center justify-content-between py-2 active filter-option"
+                                        data-filter="all" data-label="Semua ({{ $countAll }})">
+                                    <span><i class="fas fa-layer-group me-2 text-primary"></i>Semua</span>
+                                    <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill">{{ $countAll }}</span>
+                                </button>
+                            </li>
+                            <li><hr class="dropdown-divider my-1"></li>
+                            <li>
+                                <button type="button" class="dropdown-item rounded-3 d-flex align-items-center justify-content-between py-2 filter-option"
+                                        data-filter="today" data-label="Hari Ini ({{ $countToday }})">
+                                    <span><i class="fas fa-calendar-day me-2 text-info"></i>Hari Ini</span>
+                                    <span class="badge bg-info bg-opacity-10 text-info rounded-pill">{{ $countToday }}</span>
+                                </button>
+                            </li>
+                            <li>
+                                <button type="button" class="dropdown-item rounded-3 d-flex align-items-center justify-content-between py-2 filter-option"
+                                        data-filter="tomorrow" data-label="Besok ({{ $countTomorrow }})">
+                                    <span><i class="fas fa-calendar-plus me-2 text-warning"></i>Besok</span>
+                                    <span class="badge bg-warning bg-opacity-10 text-warning rounded-pill">{{ $countTomorrow }}</span>
+                                </button>
+                            </li>
+                            <li>
+                                <button type="button" class="dropdown-item rounded-3 d-flex align-items-center justify-content-between py-2 filter-option"
+                                        data-filter="week" data-label="Minggu Ini ({{ $countWeek }})">
+                                    <span><i class="fas fa-calendar-week me-2 text-primary"></i>Minggu Ini</span>
+                                    <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill">{{ $countWeek }}</span>
+                                </button>
+                            </li>
+                            <li><hr class="dropdown-divider my-1"></li>
+                            <li>
+                                <button type="button" class="dropdown-item rounded-3 d-flex align-items-center justify-content-between py-2 filter-option"
+                                        data-filter="upcoming" data-label="Upcoming ({{ $countUpcoming }})">
+                                    <span><i class="fas fa-clock me-2 text-warning"></i>Upcoming</span>
+                                    <span class="badge bg-warning bg-opacity-10 text-warning rounded-pill">{{ $countUpcoming }}</span>
+                                </button>
+                            </li>
+                            <li>
+                                <button type="button" class="dropdown-item rounded-3 d-flex align-items-center justify-content-between py-2 filter-option"
+                                        data-filter="active" data-label="Aktif ({{ $countActive }})">
+                                    <span><i class="fas fa-comments me-2 text-success"></i>Aktif</span>
+                                    <span class="badge bg-success bg-opacity-10 text-success rounded-pill">{{ $countActive }}</span>
+                                </button>
+                            </li>
+                            <li>
+                                <button type="button" class="dropdown-item rounded-3 d-flex align-items-center justify-content-between py-2 filter-option"
+                                        data-filter="ended" data-label="Selesai ({{ $countEnded }})">
+                                    <span><i class="fas fa-check-circle me-2 text-secondary"></i>Selesai</span>
+                                    <span class="badge bg-secondary bg-opacity-10 text-secondary rounded-pill">{{ $countEnded }}</span>
+                                </button>
+                            </li>
+                            <li>
+                                <button type="button" class="dropdown-item rounded-3 d-flex align-items-center justify-content-between py-2 filter-option"
+                                        data-filter="cancelled" data-label="Cancelled ({{ $countCancelled }})">
+                                    <span><i class="fas fa-ban me-2 text-danger"></i>Cancelled</span>
+                                    <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill">{{ $countCancelled }}</span>
+                                </button>
+                            </li>
+                        </ul>
                     </div>
                 </div>
 
                 @forelse($appointments as $apt)
-                <div class="appointment-card mb-3 {{ $apt['unread'] > 0 ? 'has-unread' : '' }} filter-item" 
+                <div class="appointment-card mb-3 {{ $apt['unread'] > 0 ? 'has-unread' : '' }} {{ ($apt['status'] === 'Pending Urgent') ? 'border border-danger border-opacity-50' : '' }} filter-item" 
                      data-date-type="{{ $apt['date_type'] }}" 
+                     data-this-week="{{ !empty($apt['is_this_week']) ? '1' : '0' }}"
                      data-status="{{ strtolower($apt['status']) }}">
                     <div class="card-body d-flex align-items-center justify-content-between p-3">
                         <div class="d-flex align-items-center gap-3">
@@ -361,9 +437,24 @@
                                     @endif
                                 </div>
                                 <div class="mt-1">
-                                    @if($apt['status'] == 'Active')
+                                    @if($apt['status'] == 'Pending Urgent')
+                                        <span class="badge bg-danger bg-opacity-10 text-danger" style="font-size: 0.75rem;">
+                                            <i class="fas fa-bolt me-1"></i> Urgent • Menunggu Konfirmasi
+                                        </span>
+                                    @elseif($apt['status'] == 'Active')
                                         <span class="badge bg-success bg-opacity-10 text-success" style="font-size: 0.75rem;">
                                             <i class="fas fa-circle me-1" style="font-size: 6px;"></i> Active
+                                        </span>
+                                        @if(!empty($apt['is_urgent']))
+                                            <span class="badge bg-danger bg-opacity-10 text-danger ms-1" style="font-size: 0.7rem;">Urgent</span>
+                                        @endif
+                                    @elseif($apt['status'] == 'Upcoming')
+                                        <span class="badge bg-warning bg-opacity-15 text-warning-emphasis" style="font-size: 0.75rem;">
+                                            <i class="fas fa-clock me-1" style="font-size: 9px;"></i> Upcoming
+                                        </span>
+                                    @elseif($apt['status'] == 'Cancelled')
+                                        <span class="badge bg-danger bg-opacity-10 text-danger" style="font-size: 0.75rem;">
+                                            <i class="fas fa-ban me-1" style="font-size: 9px;"></i> Cancelled
                                         </span>
                                     @else
                                         <span class="badge bg-secondary bg-opacity-10 text-secondary" style="font-size: 0.75rem;">
@@ -375,11 +466,39 @@
                         </div>
 
                         {{-- Action Buttons --}}
-                        <div class="d-flex align-items-center gap-2">
-                            @if($apt['status'] == 'Active')
+                        <div class="d-flex align-items-center gap-2 flex-wrap justify-content-end">
+                            @if($apt['status'] == 'Pending Urgent')
+                                <form action="{{ route('psychologist.consultation.accept-urgent', $apt['id']) }}" method="POST" class="d-inline">
+                                    @csrf
+                                    <button type="submit" class="btn btn-success rounded-pill btn-sm px-3 fw-semibold shadow-sm d-inline-flex align-items-center gap-1">
+                                        <i class="fas fa-check-circle"></i> Terima &amp; Lanjutkan ke Chat
+                                    </button>
+                                </form>
+                                <form action="{{ route('psychologist.consultation.reject-urgent', $apt['id']) }}" method="POST" class="d-inline">
+                                    @csrf
+                                    <button type="submit" class="btn btn-outline-danger rounded-pill btn-sm px-3" title="Tolak Permintaan Urgent">
+                                        <i class="fas fa-times"></i> Tolak
+                                    </button>
+                                </form>
+                            @elseif($apt['status'] == 'Active')
                                 <a href="{{ route('chat.room', $apt['id']) }}" class="btn-join-chat">
                                     <i class="fas fa-comment-dots"></i> Join Chat
                                 </a>
+                            @elseif($apt['status'] == 'Upcoming')
+                                <button type="button" class="btn-join-chat btn-join-ended" disabled title="Chat baru terbuka saat jam konsultasi dimulai">
+                                    <i class="fas fa-lock"></i> Upcoming
+                                </button>
+                            @elseif($apt['status'] == 'Cancelled')
+                                <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill px-3 py-2" style="font-size: 0.78rem;">
+                                    <i class="fas fa-ban me-1"></i> Dibatalkan
+                                </span>
+                                <form action="{{ route('psychologist.consultation.delete', $apt['id']) }}" method="POST" class="d-inline delete-consultation-form">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn btn-outline-danger rounded-circle p-2 d-flex align-items-center justify-content-center border-0 btn-delete-history" style="width: 38px; height: 38px;" title="Hapus Riwayat">
+                                        <i class="fas fa-trash-alt"></i>
+                                    </button>
+                                </form>
                             @else
                                 <a href="{{ route('chat.room', $apt['id']) }}" class="btn-join-chat btn-join-ended">
                                     <i class="fas fa-eye"></i> View
@@ -469,19 +588,43 @@
             .catch(() => {});
         }
 
+        // Real-time WIB Clock di Hero
+        (function () {
+            const liveClockEl = document.getElementById('psychologistLiveClock');
+            if (!liveClockEl) return;
+
+            function updateLiveClock() {
+                const now = new Date();
+                liveClockEl.textContent = new Intl.DateTimeFormat('id-ID', {
+                    timeZone: 'Asia/Jakarta',
+                    weekday: 'long',
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                    hour12: false
+                }).format(now).replace(/\./g, ':') + ' WIB';
+            }
+
+            updateLiveClock();
+            setInterval(updateLiveClock, 1000);
+        })();
+
         // Refresh setiap 10 detik
         setInterval(refreshUnreadBadges, 10000);
 
-        // Filter functionality
-        document.querySelectorAll('.filter-btn').forEach(btn => {
-            btn.addEventListener('click', function() {
-                // Toggle active button class
-                document.querySelectorAll('.filter-btn').forEach(b => {
-                    b.classList.remove('btn-primary', 'active');
-                    b.classList.add('btn-light');
-                });
-                this.classList.remove('btn-light');
-                this.classList.add('btn-primary', 'active');
+        // Filter functionality (Dropdown)
+        document.querySelectorAll('.filter-option').forEach(option => {
+            option.addEventListener('click', function() {
+                document.querySelectorAll('.filter-option').forEach(opt => opt.classList.remove('active'));
+                this.classList.add('active');
+
+                const labelEl = document.getElementById('currentFilterLabel');
+                if (labelEl) {
+                    labelEl.textContent = this.getAttribute('data-label');
+                }
 
                 const filterValue = this.getAttribute('data-filter');
                 const items = document.querySelectorAll('.filter-item');
@@ -489,6 +632,7 @@
 
                 items.forEach(item => {
                     const dateType = item.getAttribute('data-date-type');
+                    const isThisWeek = item.getAttribute('data-this-week') === '1';
                     const status = item.getAttribute('data-status');
 
                     let show = false;
@@ -498,9 +642,15 @@
                         show = true;
                     } else if (filterValue === 'tomorrow' && dateType === 'tomorrow') {
                         show = true;
+                    } else if (filterValue === 'week' && isThisWeek) {
+                        show = true;
+                    } else if (filterValue === 'upcoming' && status === 'upcoming') {
+                        show = true;
                     } else if (filterValue === 'active' && status === 'active') {
                         show = true;
                     } else if (filterValue === 'ended' && status === 'ended') {
+                        show = true;
+                    } else if (filterValue === 'cancelled' && status === 'cancelled') {
                         show = true;
                     }
 
